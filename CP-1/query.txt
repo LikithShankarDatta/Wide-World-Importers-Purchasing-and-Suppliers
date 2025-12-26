@@ -1,0 +1,132 @@
+CREATE SCHEMA wwi_reporting;
+GO
+
+SELECT 
+    DeliveryMethodID,
+    DeliveryMethodName
+INTO wwi_reporting.DimDeliveryMethods
+FROM Application.DeliveryMethods;
+
+------------------------------------------------
+
+SELECT 
+    PaymentMethodID,
+    PaymentMethodName
+INTO wwi_reporting.DimPaymentMethods
+FROM Application.PaymentMethods;
+
+--------------------------------------------------
+
+SELECT 
+    si.StockItemID,
+    si.StockItemName,
+    si.Brand,
+    si.Barcode,
+    si.Size,
+    outerPkg.PackageTypeName AS OuterPackageType,
+    unitPkg.PackageTypeName AS UnitPackageType,
+    si.LeadTimeDays,
+    si.IsChillerStock,
+    si.TaxRate,
+    si.UnitPrice
+INTO wwi_reporting.DimStockItems
+FROM Warehouse.StockItems si
+LEFT JOIN Warehouse.PackageTypes outerPkg 
+    ON si.OuterPackageID = outerPkg.PackageTypeID
+LEFT JOIN Warehouse.PackageTypes unitPkg 
+    ON si.UnitPackageID = unitPkg.PackageTypeID;
+
+-----------------------------------------------------------
+
+SELECT 
+    TransactionTypeID,
+    TransactionTypeName
+INTO wwi_reporting.DimTransactionTypes
+FROM Application.TransactionTypes;
+
+--------------------------------------------------------------
+
+SELECT 
+    s.SupplierID,
+    s.SupplierName,
+    sc.SupplierCategoryName,
+    p1.FullName AS PrimaryContactPerson,
+    p1.EmailAddress AS PrimaryContactEmail,
+    c.CityName,
+    sp.StateProvinceName,
+    co.CountryName,
+    s.SupplierReference,
+    s.BankAccountBranch,
+    s.BankAccountCode,
+    s.BankAccountNumber,
+    s.PaymentDays,
+    s.PhoneNumber
+INTO wwi_reporting.DimSuppliers
+FROM Purchasing.Suppliers s
+JOIN Purchasing.SupplierCategories sc
+    ON s.SupplierCategoryID = sc.SupplierCategoryID
+LEFT JOIN Application.People p1
+    ON s.PrimaryContactPersonID = p1.PersonID
+JOIN Application.Cities c
+    ON s.DeliveryCityID = c.CityID
+JOIN Application.StateProvinces sp
+    ON c.StateProvinceID = sp.StateProvinceID
+JOIN Application.Countries co
+    ON sp.CountryID = co.CountryID;
+
+--------------------------------------------------
+
+SELECT 
+    si.StockItemID,
+    si.StockItemName,
+    sg.StockGroupID,
+    sg.StockGroupName
+INTO wwi_reporting.DimStockItemStockGroups
+FROM Warehouse.StockItemStockGroups sisg
+JOIN Warehouse.StockItems si
+    ON sisg.StockItemID = si.StockItemID
+JOIN Warehouse.StockGroups sg
+    ON sisg.StockGroupID = sg.StockGroupID
+ORDER BY si.StockItemID, sg.StockGroupID;
+
+-----------------------------------------------
+
+SELECT 
+    pol.PurchaseOrderLineID,
+    po.PurchaseOrderID,
+    po.SupplierID,
+    po.DeliveryMethodID,
+    p1.FullName AS ContactPersonName,
+    po.ExpectedDeliveryDate,
+    po.OrderDate,
+    pol.StockItemID,
+    pol.OrderedOuters,
+    pol.Description,
+    pol.ReceivedOuters,
+    pt.PackageTypeName AS PackageTypeName,
+    pol.ExpectedUnitPricePerOuter,
+    pol.LastReceiptDate,
+    st.PaymentMethodID,
+    st.TransactionTypeID,
+    st.SupplierInvoiceNumber,
+    st.TransactionDate,
+    st.AmountExcludingTax,
+    st.TaxAmount,
+    st.TransactionAmount,
+    st.OutstandingBalance,
+    st.FinalizationDate,
+    po.IsOrderFinalized
+INTO wwi_reporting.FactPurchaseOrderDetails
+FROM Purchasing.PurchaseOrderLines pol
+JOIN Purchasing.PurchaseOrders po
+    ON pol.PurchaseOrderID = po.PurchaseOrderID
+LEFT JOIN Purchasing.SupplierTransactions st
+    ON po.PurchaseOrderID = st.PurchaseOrderID
+LEFT JOIN Application.People p1
+    ON po.ContactPersonID = p1.PersonID
+LEFT JOIN Warehouse.PackageTypes pt
+    ON pol.PackageTypeID = pt.PackageTypeID;
+
+
+
+
